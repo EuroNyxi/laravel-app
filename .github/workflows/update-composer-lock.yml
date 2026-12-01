@@ -3,6 +3,7 @@ name: Update Composer Lock
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - 'composer.json'
 
