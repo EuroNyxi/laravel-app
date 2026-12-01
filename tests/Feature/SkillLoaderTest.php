@@ -301,4 +301,15 @@ YAML,
             'skill_id' => 'valid-skill',
         ]);
     }
+
+    public function test_non_string_list_entries_are_rejected(): void
+    {
+        $manifest = str_replace('requirements:', "tags: [test, 123]\nrequirements:", $this->validManifest());
+        $base = $this->makeSkillDir('test-skill', $manifest);
+
+        $this->expectException(SkillValidationException::class);
+        $this->expectExceptionMessage('must be a list of non-empty strings');
+
+        (new SkillLoader($base))->load('test-skill');
+    }
 }

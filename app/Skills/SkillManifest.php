@@ -67,15 +67,9 @@ final class SkillManifest
         $author = self::requiredString($manifest, 'author', 'author');
         $license = self::requiredString($manifest, 'license', 'license');
 
-        $tags = [];
-
-        if (array_key_exists('tags', $manifest)) {
-            if (! is_array($manifest['tags'])) {
-                throw new SkillValidationException('Skill field "tags" must be a list of strings.');
-            }
-
-            $tags = array_values(array_map(fn (string $tag) => $tag, $manifest['tags']));
-        }
+        $tags = array_key_exists('tags', $manifest)
+            ? self::stringList($manifest, 'tags', 'tags')
+            : [];
 
         $homepage = null;
 
@@ -102,7 +96,9 @@ final class SkillManifest
                 throw new SkillValidationException(sprintf('instructions.variants.%d must define "models" and "file".', $index));
             }
 
-            if (! is_array($variant['models']) || $variant['models'] === []) {
+            $models = self::stringList($variant, 'models', sprintf('instructions.variants.%d.models', $index));
+
+            if ($models === []) {
                 throw new SkillValidationException(sprintf('instructions.variants.%d.models must be a non-empty list of model names or patterns.', $index));
             }
 
@@ -113,7 +109,7 @@ final class SkillManifest
             }
 
             $variants[] = [
-                'models' => array_values(array_map(fn (string $model) => $model, $variant['models'])),
+                'models' => $models,
                 'file' => $file,
             ];
         }
@@ -136,8 +132,10 @@ final class SkillManifest
             }
         }
 
-        foreach ($permissionsRaw['network'] as $pattern) {
-            $pattern = (string) $pattern;
+        $network = self::stringList($permissionsRaw, 'network', 'permissions.network');
+        $mcp = self::stringList($permissionsRaw, 'mcp', 'permissions.mcp');
+
+        foreach ($network as $pattern) {
             $scheme = parse_url($pattern, PHP_URL_SCHEME);
             $host = parse_url($pattern, PHP_URL_HOST);
 
@@ -156,10 +154,6 @@ final class SkillManifest
 
         if (! preg_match('/^[><=~^ ]*\d/', $euronyxi)) {
             throw new SkillValidationException(sprintf('requirements.euronyxi "%s" is not a valid version constraint.', $euronyxi));
-        }
-
-        if (array_key_exists('services', $requirementsRaw) && ! is_array($requirementsRaw['services'])) {
-            throw new SkillValidationException('requirements.services must be a list of strings.');
         }
 
         $secrets = [];
@@ -203,8 +197,8 @@ final class SkillManifest
             instructions: new SkillInstructions($default, $variants),
             permissions: new SkillPermissions(
                 shell: SkillShellPermission::from($shell),
-                network: array_map(fn (string $pattern) => $pattern, array_values($permissionsRaw['network'])),
-                mcp: array_map(fn (string $tool) => $tool, array_values($permissionsRaw['mcp'])),
+                network: $network,
+                mcp: $mcp,
             ),
             requirements: SkillRequirements::fromArray($requirementsRaw),
             secrets: $secrets,
@@ -229,5 +223,31 @@ final class SkillManifest
         }
 
         return $value;
+    }
+
+    /**
+     * Validate that a manifest field is a list of non-empty strings.
+     * YAML coerces unquoted numbers to ints/floats, so a purely
+     * typed array_map() would throw a TypeError instead of a
+     * SkillValidationException. Every list must therefore be
+     * validated entry by entry.
+     *
+     * @return array<int, string>
+     */
+    private static function stringList(array $data, string $key, string $field): array
+    {
+        $value = $data[$key] ?? [];
+
+        if (! is_array($value)) {
+            throw new SkillValidationException(sprintf('Skill field "%s" must be a list of strings.', $field));
+        }
+
+        foreach ($value as $entry) {
+            if (! is_string($entry) || trim($entry) === '') {
+                throw new SkillValidationException(sprintf('Skill field "%s" must be a list of non-empty strings.', $field));
+            }
+        }
+
+        return array_values($value);
     }
 }
