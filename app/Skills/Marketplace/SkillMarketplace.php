@@ -20,9 +20,13 @@ class SkillMarketplace
     ) {}
 
     /**
-     * All valid skills published in the marketplace repository, keyed by id.
-     * The catalogue is cached for the configured TTL. Entries whose manifest
-     * does not validate are skipped and simply not listed.
+     * All valid skills published in the marketplace repository, keyed by
+     * id. The catalogue is cached for the configured TTL; entries whose
+     * manifest does not validate are skipped and not listed.
+     *
+     * Only plain manifest arrays are written to the cache: object graphs
+     * can break when the cache driver serializes them (for example the
+     * database or file store), so entries are re-hydrated on every read.
      *
      * @return array<string, MarketplaceEntry>
      *
@@ -30,11 +34,31 @@ class SkillMarketplace
      */
     public function catalogue(): array
     {
-        return Cache::remember(
-            'skills.marketplace.catalogue',
+        /** @var array<string, array<string, mixed>> $manifests */
+        $manifests = Cache::remember(
+            'skills.marketplace.catalogue.v2',
             (int) config('skills.marketplace.cache_ttl', 600),
-            fn (): array => $this->fetchCatalogue(),
+            fn (): array => $this->fetchCatalogueManifests(),
         );
+
+        $entries = [];
+
+        foreach ($manifests as $directory => $manifest) {
+            if (! is_array($manifest)) {
+                // Cache entries written by an older format are skipped.
+                continue;
+            }
+            try {
+                $entries[$directory] = MarketplaceEntry::fromManifest(
+                    SkillManifest::fromArray($manifest, $directory)
+                );
+            } catch (SkillValidationException) {
+                // A schema change between releases can invalidate an
+                // entry; it is skipped instead of breaking the catalogue.
+            }
+        }
+
+        return $entries;
     }
 
     /**
@@ -81,11 +105,13 @@ class SkillMarketplace
     }
 
     /**
-     * @return array<string, MarketplaceEntry>
+     * Fetch and validate all manifests of the repository.
+     *
+     * @return array<string, array<string, mixed>>
      */
-    protected function fetchCatalogue(): array
+    protected function fetchCatalogueManifests(): array
     {
-        $entries = [];
+        $manifests = [];
 
         foreach ($this->treePaths() as $path) {
             if (! preg_match('#^([a-z0-9]+(?:-[a-z0-9]+)*)/skill\.yml$#', $path, $matches)) {
@@ -99,18 +125,18 @@ class SkillMarketplace
             }
 
             try {
-                $manifest = SkillManifest::fromArray($parsed, $matches[1]);
+                SkillManifest::fromArray($parsed, $matches[1]);
             } catch (SkillValidationException) {
                 // Invalid skills are not listed in the catalogue.
                 continue;
             }
 
-            $entries[$manifest->id] = MarketplaceEntry::fromManifest($manifest);
+            $manifests[$matches[1]] = $parsed;
         }
 
-        ksort($entries);
+        ksort($manifests);
 
-        return $entries;
+        return $manifests;
     }
 
     /**
