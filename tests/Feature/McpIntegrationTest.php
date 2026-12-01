@@ -296,4 +296,12 @@ class McpIntegrationTest extends TestCase
 
         $this->assertCount(5, Http::recorded());
     }
+
+    public function test_server_names_must_be_lowercase_slugs(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("must be a lowercase slug");
+
+        $this->referenceServer(["name" => "Invalid Name"]);
+    }
 }
