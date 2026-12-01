@@ -1,0 +1,33 @@
+schema: 1
+
+id: valid-skill
+name: "Valid Skill"
+version: 1.2.3
+description: "Fixture skill used by the test suite."
+author: "EuroNyxi Test"
+license: MIT
+tags: [test, fixture]
+
+instructions:
+  default: instructions/main.md
+  variants:
+    - models: ["mistral-large-latest"]
+      file: instructions/mistral.md
+    - models: ["zai-org/*"]
+      file: instructions/glm.md
+
+permissions:
+  shell: none
+  network:
+    - "https://www.mojeek.com/api/*"
+  mcp: []
+
+secrets:
+  - name: test-api-key
+    label: "Test API key"
+    description: "Fixture secret described in the README."
+    required: true
+
+requirements:
+  euronyxi: ">=0.1"
+  services: []
