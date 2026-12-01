@@ -16,6 +16,10 @@ Route::get('/chat', function () {
     return view('chat');
 })->middleware(['auth', 'verified', 'onboarding'])->name('chat');
 
+Route::get('/skills', function () {
+    return view('skills');
+})->middleware(['auth', 'verified', 'onboarding'])->name('skills');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
     Route::post('/onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
