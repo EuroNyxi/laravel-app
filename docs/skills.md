@@ -61,6 +61,29 @@ the `installed_skills` table) and never leave the instance.
 Declared secrets are validated at install time: required secrets must be
 provided, otherwise the installation is rejected.
 
+## Sideload local skills (#49)
+
+Not every skill belongs in the public marketplace. Private or in-house skills
+can be sideloaded on the "Import" tab of the skills page:
+
+- **Archive upload**: a `.zip` file containing the skill. The manifest may sit
+  at the root of the archive or in exactly one wrapping directory.
+- **Directory import**: an absolute path on the server (e.g. a folder that was
+  copied onto the machine via SSH).
+
+Both paths go through the same validation as a marketplace install: the
+`skill.yml` must validate against the manifest format, and declared secrets
+are requested before the skill is activated. Imported skills are recorded
+with the `local` source and are never auto-updated from the marketplace; the
+UI refuses marketplace updates for them explicitly.
+
+Imported archives are hardened against archive attacks before anything is
+extracted: traversal names (`..`), absolute paths, NUL bytes and backslashes
+are rejected, symlink and other special entries are refused, `__MACOSX`
+metadata is skipped, and the number of files as well as the total
+uncompressed size are capped (see `skills.import` in `config/skills.php`,
+defaults: 200 files, 2 MiB). Directory imports apply the same limits and
+reject symlinks.
 ## Security notes and known limits
 
 - Only files that are part of the manifest structure are ever read at runtime
