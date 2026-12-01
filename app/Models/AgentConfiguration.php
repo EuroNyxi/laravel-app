@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AgentConfiguration extends Model
 {
@@ -37,6 +38,11 @@ class AgentConfiguration extends Model
         return $this->belongsToMany(AIModel::class, 'agentconfiguration_ai_model', 'agentconfiguration_id', 'ai_model_id')
                     ->withPivot('is_default', 'custom_config')
                     ->withTimestamps();
+    }
+
+    public function chatMessages(): HasMany
+    {
+        return $this->hasMany(ChatMessage::class);
     }
 
     public function isGlobal(): bool
