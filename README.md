@@ -15,7 +15,7 @@ Built as a **monolithic Laravel application**, EuroNyxi integrates with European
 - **Resilience**: Reduced reliance on non-European cloud providers or closed-source software.
 
 EuroNyxi embodies these principles by:
-- Using **European-hosted APIs** (e.g., Qwant, Mojeek for search).
+- Using **European-hosted APIs** (e.g., Mojeek for search).
 - Supporting **self-hosting** on European infrastructure (e.g., Hetzner, Scaleway).
 - Avoiding dependencies on U.S.-based tech giants (e.g., Google, Microsoft, or OpenAI).
 
@@ -85,7 +85,7 @@ For setup instructions, see [SETUP.md](SETUP.md). To deploy on a fresh Debian se
 ### Key Features
 ✅ **Self-Hosted**: Deploy on any PHP-compatible server (Docker, Forge, or shared hosting).
 ✅ **Multi-Platform Messaging**: Connect to **Matrix, Mattermost, Nextcloud Talk, and more**.
-✅ **European Search**: Query **Qwant, Mojeek, or SearXNG** instead of Google/Brave.
+✅ **European Search**: Query **Mojeek, or SearXNG** instead of Google/Brave.
 ✅ **Nextcloud Ready**: OAuth2 integration for files, talks, and contacts.
 ✅ **Real-Time Updates**: Laravel Echo + WebSockets for instant notifications.
 
