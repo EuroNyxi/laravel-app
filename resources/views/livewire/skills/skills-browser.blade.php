@@ -16,6 +16,14 @@
         >
             {{ __('Marketplace') }}
         </button>
+        <button
+            type="button"
+            wire:click="tab = 'import'"
+            class="px-4 py-2 text-sm font-medium rounded-t-lg {{ $tab === 'import' ? 'border-b-2 border-indigo-600 text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300' }}"
+            role="tab"
+        >
+            {{ __('Import') }}
+        </button>
     </div>
 
     @if ($status)
@@ -70,7 +78,7 @@
                 @endforeach
             </ul>
         @endif
-    @else
+    @elseif ($tab === 'marketplace')
         @if ($marketplaceError)
             <div class="rounded-md bg-yellow-50 dark:bg-yellow-900/40 border border-yellow-300 dark:border-yellow-700 p-4">
                 <p class="text-sm text-yellow-800 dark:text-yellow-200" role="alert">{{ $marketplaceError }}</p>
@@ -183,6 +191,107 @@
                     </button>
                 </div>
             </form>
+        @endif
+    @else
+        @if ($pendingImport)
+            <form
+                wire:submit="confirmImport"
+                class="rounded-md border border-gray-300 dark:border-gray-600 p-4 space-y-4"
+            >
+                <h3 class="font-semibold text-gray-900 dark:text-gray-100">
+                    {{ __(':skill needs credentials', ['skill' => $pendingImport['name']]) }}
+                </h3>
+
+                @foreach ($pendingImportSecrets as $secret)
+                    <div wire:key="import-secret-{{ $secret['name'] }}">
+                        <label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="import-secret-{{ $secret['name'] }}">
+                            {{ $secret['label'] }}
+                            @if ($secret['required'])
+                                <span class="text-red-600 dark:text-red-400">*</span>
+                            @endif
+                        </label>
+                        @if ($secret['description'])
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mb-1">{{ $secret['description'] }}</p>
+                        @endif
+                        <input
+                            id="import-secret-{{ $secret['name'] }}"
+                            type="password"
+                            autocomplete="off"
+                            wire:model="secretValues.{{ $secret['name'] }}"
+                            class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm"
+                        />
+                        @error('secretValues.' . $secret['name'])
+                            <p class="text-sm text-red-600 dark:text-red-400 mt-1">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endforeach
+
+                <div class="flex items-center gap-3">
+                    <button
+                        type="submit"
+                        wire:loading.attr="disabled"
+                        class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-wider hover:bg-indigo-500"
+                    >
+                        {{ __('Import skill') }}
+                    </button>
+                    <button
+                        type="button"
+                        wire:click="cancelImport"
+                        class="inline-flex items-center px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md font-semibold text-xs text-gray-700 dark:text-gray-300 uppercase tracking-wider"
+                    >
+                        {{ __('Cancel') }}
+                    </button>
+                </div>
+            </form>
+        @else
+            <form wire:submit="startArchiveImport" class="space-y-3">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="skill-archive">
+                    {{ __('Skill archive (.zip)') }}
+                </label>
+                <input
+                    id="skill-archive"
+                    type="file"
+                    wire:model="archive"
+                    class="block w-full text-sm text-gray-700 dark:text-gray-300 border-gray-300 dark:border-gray-700 dark:bg-gray-900 rounded-md shadow-sm"
+                />
+                @error('archive')
+                    <p class="text-sm text-red-600 dark:text-red-400 mt-1">{{ $message }}</p>
+                @enderror
+                <button
+                    type="submit"
+                    wire:loading.attr="disabled"
+                    class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-wider hover:bg-indigo-500"
+                >
+                    {{ __('Import archive') }}
+                </button>
+            </form>
+
+            <form wire:submit="startDirectoryImport" class="space-y-3">
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300" for="skill-directory">
+                    {{ __('Skill directory on the server') }}
+                </label>
+                <input
+                    id="skill-directory"
+                    type="text"
+                    wire:model="importPath"
+                    placeholder="/srv/skills/my-skill"
+                    class="block w-full rounded-md border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 shadow-sm"
+                />
+                @error('importPath')
+                    <p class="text-sm text-red-600 dark:text-red-400 mt-1">{{ $message }}</p>
+                @enderror
+                <button
+                    type="submit"
+                    wire:loading.attr="disabled"
+                    class="inline-flex items-center px-4 py-2 bg-indigo-600 border border-transparent rounded-md font-semibold text-xs text-white uppercase tracking-wider hover:bg-indigo-500"
+                >
+                    {{ __('Import directory') }}
+                </button>
+            </form>
+
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+                {{ __('Imported skills are marked as local and are never updated from the marketplace.') }}
+            </p>
         @endif
     @endif
 </div>
