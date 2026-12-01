@@ -23,6 +23,8 @@ Route::get('/skills', function () {
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
     Route::post('/onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
+    Route::get('/onboarding/models', [OnboardingController::class, 'showModels'])->name('onboarding.models');
+    Route::post('/onboarding/models', [OnboardingController::class, 'models'])->name('onboarding.models.check');
 
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');

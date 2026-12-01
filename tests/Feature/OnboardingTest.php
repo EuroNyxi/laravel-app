@@ -8,22 +8,21 @@ use App\Models\ApiKey;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class OnboardingTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createModel(array $attributes = []): AIModel
+    private User $user;
+
+    protected function setUp(): void
     {
-        return AIModel::create(array_merge([
-            'name' => 'zai-org/GLM-5.3',
-            'display_name' => 'GLM 5.3 (Hetzner Inference)',
-            'capabilities' => ['chat', 'tools'],
-            'default_config' => [],
-            'api_endpoint' => 'https://inference.hetzner.com/v1/chat/completions',
-            'is_active' => true,
-        ], $attributes));
+        parent::setUp();
+
+        $this->user = User::factory()->create();
     }
 
     private function completeOnboarding(User $user): void
@@ -41,19 +40,30 @@ class OnboardingTest extends TestCase
         ]);
     }
 
+    /**
+     * @param  array<string, string>  $overrides
+     */
+    private function postConnection(array $overrides = []): TestResponse
+    {
+        return $this->actingAs($this->user)->post('/onboarding/models', array_merge([
+            'provider' => 'hetzner',
+            'api_key' => 'inference-token-123',
+        ], $overrides));
+    }
+
     public function test_guests_are_redirected_to_login(): void
     {
         $this->get('/onboarding')->assertRedirect(route('login'));
     }
 
-    public function test_onboarding_screen_can_be_rendered_for_new_users(): void
+    public function test_step_one_renders_the_provider_selection(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->get('/onboarding');
-
-        $response->assertOk();
-        $response->assertSee('Preferred AI model');
+        $this->actingAs($this->user)
+            ->get('/onboarding')
+            ->assertOk()
+            ->assertSee('Hetzner Inference')
+            ->assertSee('Mistral AI')
+            ->assertSee('https://inference.hetzner.com/v1');
     }
 
     public function test_onboarding_is_skipped_when_already_completed(): void
@@ -79,94 +89,205 @@ class OnboardingTest extends TestCase
         $this->actingAs($user)->get('/dashboard')->assertOk();
     }
 
+    public function test_connection_check_fetches_models_from_the_provider(): void
+    {
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response([
+                'data' => [
+                    ['id' => 'zai-org/GLM-5.3'],
+                    ['id' => 'zai-org/GLM-5.3-Flash'],
+                ],
+            ]),
+        ]);
+
+        $this->postConnection()
+            ->assertRedirect(route('onboarding.models'));
+
+        $this->actingAs($this->user)
+            ->get('/onboarding/models')
+            ->assertOk()
+            ->assertSee('zai-org/GLM-5.3')
+            ->assertSee('Models loaded from the provider');
+
+        // The API key is parked encrypted in the session, never in the HTML.
+        $connection = session('onboarding.connection');
+
+        $this->assertIsArray($connection);
+        $this->assertSame('hetzner', $connection['provider']);
+        $this->assertSame('https://inference.hetzner.com/v1', $connection['base_url']);
+        $this->assertNotSame('inference-token-123', $connection['api_key']);
+    }
+
+    public function test_unreachable_model_endpoints_fall_back_to_suggestions(): void
+    {
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response([], 401),
+        ]);
+
+        $this->postConnection()
+            ->assertRedirect(route('onboarding.models'));
+
+        $this->actingAs($this->user)
+            ->get('/onboarding/models')
+            ->assertOk()
+            ->assertSee('Suggested models')
+            ->assertSee('zai-org/GLM-5.3')
+            ->assertSee('HTTP 401');
+    }
+
+    public function test_custom_providers_require_a_base_url(): void
+    {
+        $this->postConnection(['provider' => 'custom', 'base_url' => ''])
+            ->assertSessionHasErrors('base_url');
+
+        $this->postConnection(['provider' => 'custom', 'base_url' => 'https://llm.example.com/v1'])
+            ->assertRedirect(route('onboarding.models'));
+    }
+
+    public function test_step_two_requires_a_completed_connection(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/onboarding/models')
+            ->assertRedirect(route('onboarding.index'));
+    }
+
     public function test_onboarding_can_be_completed(): void
     {
-        $user = User::factory()->create();
-        $model = $this->createModel();
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response([
+                'data' => [['id' => 'zai-org/GLM-5.3']],
+            ]),
+        ]);
 
-        $response = $this->actingAs($user)->post('/onboarding', [
-            'api_key' => 'inference-token-123',
-            'model_id' => $model->id,
+        $this->postConnection();
+
+        $response = $this->actingAs($this->user)->post('/onboarding', [
+            'model_name' => 'zai-org/GLM-5.3',
             'agent_name' => 'My first agent',
         ]);
 
         $response->assertRedirect(route('dashboard'));
-        $response->assertSessionHas('status');
 
-        $this->assertTrue($user->hasCompletedOnboarding());
+        $this->assertTrue($this->user->hasCompletedOnboarding());
 
         $this->assertDatabaseHas('api_keys', [
-            'user_id' => $user->id,
+            'user_id' => $this->user->id,
             'is_active' => true,
         ]);
 
         $this->assertDatabaseHas('agent_configurations', [
-            'user_id' => $user->id,
+            'user_id' => $this->user->id,
             'name' => 'My first agent',
         ]);
 
-        $agentConfiguration = $user->agentConfigurations()->first();
+        $model = AIModel::query()->where('name', 'zai-org/GLM-5.3')->first();
+
+        $this->assertNotNull($model);
+        $this->assertSame('https://inference.hetzner.com/v1/chat/completions', $model->api_endpoint);
+        $this->assertTrue($model->is_active);
+
+        $agentConfiguration = $this->user->agentConfigurations()->first();
 
         $this->assertDatabaseHas('agentconfiguration_ai_model', [
             'agentconfiguration_id' => $agentConfiguration->id,
             'ai_model_id' => $model->id,
             'is_default' => true,
         ]);
+
+        $this->assertFalse((bool) session('onboarding.connection'));
     }
 
-    public function test_api_key_is_stored_encrypted(): void
+    public function test_the_api_key_is_stored_encrypted(): void
     {
-        $user = User::factory()->create();
-        $model = $this->createModel();
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response(['data' => []]),
+        ]);
 
-        $this->actingAs($user)->post('/onboarding', [
-            'api_key' => 'inference-token-123',
-            'model_id' => $model->id,
+        $this->postConnection();
+
+        $this->actingAs($this->user)->post('/onboarding', [
+            'model_name' => 'zai-org/GLM-5.3',
             'agent_name' => 'My first agent',
         ]);
 
-        $storedKey = DB::table('api_keys')->where('user_id', $user->id)->value('key');
+        $storedKey = DB::table('api_keys')->where('user_id', $this->user->id)->value('key');
 
         $this->assertNotSame('inference-token-123', $storedKey);
-        $this->assertSame('inference-token-123', $user->apiKeys()->first()->key);
+        $this->assertSame('inference-token-123', $this->user->apiKeys()->first()->key);
     }
 
-    public function test_onboarding_requires_all_fields(): void
+    public function test_a_typed_model_name_overrides_the_selection(): void
     {
-        $user = User::factory()->create();
-
-        $response = $this->actingAs($user)->post('/onboarding', []);
-
-        $response->assertSessionHasErrors(['api_key', 'model_id', 'agent_name']);
-        $this->assertDatabaseCount('api_keys', 0);
-        $this->assertDatabaseCount('agent_configurations', 0);
-        $this->assertDatabaseCount('agentconfiguration_ai_model', 0);
-    }
-
-    public function test_onboarding_rejects_unknown_or_inactive_models(): void
-    {
-        $user = User::factory()->create();
-        $inactiveModel = $this->createModel([
-            'name' => 'inactive-model',
-            'is_active' => false,
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response(['data' => [['id' => 'zai-org/GLM-5.3']]]),
         ]);
 
-        $this->actingAs($user)
-            ->post('/onboarding', [
-                'api_key' => 'inference-token-123',
-                'model_id' => $inactiveModel->id,
-                'agent_name' => 'My first agent',
-            ])
-            ->assertSessionHasErrors('model_id');
+        $this->postConnection();
 
-        $this->actingAs($user)
+        $this->actingAs($this->user)->post('/onboarding', [
+            'model_name' => 'zai-org/GLM-5.3',
+            'model_name_custom' => 'my-own-model',
+            'agent_name' => 'My first agent',
+        ]);
+
+        $this->assertDatabaseHas('ai_models', ['name' => 'my-own-model']);
+    }
+
+    public function test_existing_model_records_are_updated_to_the_chosen_endpoint(): void
+    {
+        $existing = AIModel::create([
+            'name' => 'zai-org/GLM-5.3',
+            'display_name' => 'GLM 5.3 (old seed)',
+            'capabilities' => ['chat'],
+            'default_config' => [],
+            'api_endpoint' => 'https://old.example.com/v1/chat/completions',
+            'is_active' => true,
+        ]);
+
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response(['data' => [['id' => 'zai-org/GLM-5.3']]]),
+        ]);
+
+        $this->postConnection();
+
+        $this->actingAs($this->user)->post('/onboarding', [
+            'model_name' => 'zai-org/GLM-5.3',
+            'agent_name' => 'My first agent',
+        ]);
+
+        $existing->refresh();
+
+        $this->assertSame('https://inference.hetzner.com/v1/chat/completions', $existing->api_endpoint);
+
+        $this->assertDatabaseCount('ai_models', 1);
+    }
+
+    public function test_store_without_a_connection_redirects_to_step_one(): void
+    {
+        $this->actingAs($this->user)
             ->post('/onboarding', [
-                'api_key' => 'inference-token-123',
-                'model_id' => '00000000-0000-0000-0000-000000000000',
+                'model_name' => 'zai-org/GLM-5.3',
                 'agent_name' => 'My first agent',
             ])
-            ->assertSessionHasErrors('model_id');
+            ->assertRedirect(route('onboarding.index'));
 
         $this->assertDatabaseCount('api_keys', 0);
+        $this->assertDatabaseCount('agent_configurations', 0);
+    }
+
+    public function test_store_requires_a_model_and_an_agent_name(): void
+    {
+        Http::fake([
+            'inference.hetzner.com/v1/models' => Http::response(['data' => [['id' => 'zai-org/GLM-5.3']]]),
+        ]);
+
+        $this->postConnection();
+
+        $this->actingAs($this->user)
+            ->post('/onboarding', [])
+            ->assertSessionHasErrors(['model_name', 'agent_name']);
+
+        $this->assertDatabaseCount('api_keys', 0);
+        $this->assertDatabaseCount('agent_configurations', 0);
     }
 }
