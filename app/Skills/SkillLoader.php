@@ -19,7 +19,12 @@ class SkillLoader
 
     public static function defaultPath(): string
     {
-        return base_path('skills');
+        return (string) config('skills.path', base_path('skills'));
+    }
+
+    public function basePath(): string
+    {
+        return $this->basePath;
     }
 
     /**
