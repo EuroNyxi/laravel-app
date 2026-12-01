@@ -29,8 +29,25 @@
 
             <!-- Page Content -->
             <main>
+                @if (session('status'))
+                    <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8">
+                        <div class="rounded-md bg-green-50 dark:bg-green-900/40 border border-green-300 dark:border-green-700 p-4" role="status">
+                            <p class="text-sm text-green-800 dark:text-green-200">{{ session('status') }}</p>
+                        </div>
+                    </div>
+                @endif
+
+                @if (session('error'))
+                    <div class="max-w-7xl mx-auto py-4 px-4 sm:px-6 lg:px-8">
+                        <div class="rounded-md bg-red-50 dark:bg-red-900/40 border border-red-300 dark:border-red-700 p-4" role="alert">
+                            <p class="text-sm text-red-800 dark:text-red-200">{{ session('error') }}</p>
+                        </div>
+                    </div>
+                @endif
+
                 {{ $slot }}
             </main>
         </div>
+    @stack('scripts')
     </body>
 </html>
