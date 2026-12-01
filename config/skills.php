@@ -37,13 +37,34 @@ return [
         'branch' => env('SKILLS_MARKETPLACE_BRANCH', 'main'),
 
         /*
+        |----------------------------------------------------------------------
         | Cache lifetime of the catalogue in seconds. A cached catalogue
         | keeps the UI usable even while the repository is unreachable.
         |
         */
+
         'cache_ttl' => env('SKILLS_MARKETPLACE_CACHE_TTL', 600),
 
         'timeout' => 10,
+
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Local skill import
+    |--------------------------------------------------------------------------
+    |
+    | Limits applied when a skill is sideloaded from a zip archive or a
+    | local directory. They bound the number of files and the total
+    | uncompressed size of an imported skill.
+    |
+    */
+
+    'import' => [
+
+        'max_files' => env('SKILLS_IMPORT_MAX_FILES', 200),
+
+        'max_bytes' => env('SKILLS_IMPORT_MAX_BYTES', 2097152),
 
     ],
 ];
