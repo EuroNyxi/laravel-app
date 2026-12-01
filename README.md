@@ -80,7 +80,7 @@ The `agent_configurations` table stores configurations for agents (e.g., allowed
 ---
 
 ## Getting Started
-For setup instructions, see [SETUP.md](SETUP.md).
+For setup instructions, see [SETUP.md](SETUP.md). To deploy on a fresh Debian server (e.g. Hetzner Cloud), read [docs/deployment.md](docs/deployment.md) - the install script does the rest.
 
 ### Key Features
 ✅ **Self-Hosted**: Deploy on any PHP-compatible server (Docker, Forge, or shared hosting).
