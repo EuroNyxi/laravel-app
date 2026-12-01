@@ -11,6 +11,7 @@ use App\Models\AIModel;
 use App\Models\ApiKey;
 use App\Models\McpServer;
 use App\Models\User;
+use App\Sandbox\SandboxManager;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -29,6 +30,7 @@ class AiChatService
 
     public function __construct(
         private readonly McpManager $mcpManager,
+        private readonly SandboxManager $sandboxManager,
     ) {}
 
     /**
@@ -61,10 +63,10 @@ class AiChatService
      * Request a completion from the agent's default model and yield content
      * deltas as they arrive.
      *
-     * When MCP servers with tools are enabled, the request runs through a
-     * tool loop instead: the model may request MCP tool calls, which are
-     * executed and fed back, until the model produces a final answer. The
-     * final answer is yielded as one delta.
+     * When tools are available (MCP servers, sandbox shell), the request
+     * runs through a tool loop instead: the model may request tool calls,
+     * which are executed and fed back, until the model produces a final
+     * answer. The final answer is yielded as one delta.
      *
      * @param  array<int, array{role: string, content: string}>  $messages
      * @return \Generator<int, string>
@@ -76,10 +78,10 @@ class AiChatService
         $model = $this->resolveModel($agentConfiguration);
         $apiKey = $this->resolveApiKey($user);
 
-        $tools = $this->collectMcpTools();
+        $tools = $this->collectTools($agentConfiguration);
 
         if ($tools !== []) {
-            yield from $this->completeWithTools($model, $apiKey, $messages, $tools);
+            yield from $this->completeWithTools($agentConfiguration, $model, $apiKey, $messages, $tools);
 
             return;
         }
@@ -88,13 +90,14 @@ class AiChatService
     }
 
     /**
-     * Collect the tool definitions of all enabled MCP servers in the OpenAI
-     * tool format. Servers that cannot be reached are skipped; their tools
+     * Collect the tool definitions available to this agent: the tools of
+     * all enabled MCP servers, plus the sandbox shell tool if the agent
+     * is allowed to use it. Unreachable servers are skipped; their tools
      * are simply unavailable for this request.
      *
      * @return array<int, array{type: string, function: array{name: string, description: string, parameters: array<string, mixed>}}>
      */
-    public function collectMcpTools(): array
+    public function collectTools(AgentConfiguration $agentConfiguration): array
     {
         $tools = [];
 
@@ -115,11 +118,42 @@ class AiChatService
             }
         }
 
+        if ($this->sandboxManager->shellEnabledFor($agentConfiguration)) {
+            $tools[] = $this->shellToolDefinition();
+        }
+
         return $tools;
     }
 
     /**
-     * Run the agent loop with MCP tools: send the conversation with the
+     * @return array{type: string, function: array{name: string, description: string, parameters: array<string, mixed>}}
+     */
+    private function shellToolDefinition(): array
+    {
+        return [
+            'type' => 'function',
+            'function' => [
+                'name' => 'shell',
+                'description' => 'Run a shell command in the agent\'s isolated Linux sandbox. '
+                    .'The command runs in an ephemeral container without network access, '
+                    .'with a read-only root filesystem and /workspace as the persistent '
+                    .'working directory. stdout and stderr are returned.',
+                'parameters' => [
+                    'type' => 'object',
+                    'properties' => [
+                        'command' => [
+                            'type' => 'string',
+                            'description' => 'The shell command to execute.',
+                        ],
+                    ],
+                    'required' => ['command'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Run the agent loop with tools: send the conversation with the
      * available tools, execute the tool calls the model requests, feed the
      * results back, and repeat until the model answers without tool calls
      * or the round limit is reached.
@@ -128,7 +162,7 @@ class AiChatService
      * @param  array<int, array<string, mixed>>  $tools
      * @return \Generator<int, string>
      */
-    private function completeWithTools(AIModel $model, ApiKey $apiKey, array $messages, array $tools): \Generator
+    private function completeWithTools(AgentConfiguration $agentConfiguration, AIModel $model, ApiKey $apiKey, array $messages, array $tools): \Generator
     {
         $conversation = $messages;
 
@@ -160,7 +194,7 @@ class AiChatService
             ];
 
             foreach ($toolCalls as $toolCall) {
-                $conversation[] = $this->executeToolCall($toolCall);
+                $conversation[] = $this->executeToolCall($agentConfiguration, $toolCall);
             }
         }
 
@@ -217,12 +251,16 @@ class AiChatService
      * @param  array<string, mixed>  $toolCall
      * @return array{role: string, tool_call_id: string, content: string}
      */
-    private function executeToolCall(array $toolCall): array
+    private function executeToolCall(AgentConfiguration $agentConfiguration, array $toolCall): array
     {
         $callId = (string) ($toolCall['id'] ?? '');
         $name = (string) data_get($toolCall, 'function.name', '');
         $arguments = json_decode((string) data_get($toolCall, 'function.arguments', '{}'), true);
         $arguments = is_array($arguments) ? $arguments : [];
+
+        if ($name === 'shell') {
+            return $this->executeShellToolCall($agentConfiguration, $callId, $arguments);
+        }
 
         if (! str_contains($name, '__')) {
             return $this->toolResult($callId, sprintf('Unknown tool "%s".', $name));
@@ -244,6 +282,44 @@ class AiChatService
         } catch (McpConnectionException $exception) {
             return $this->toolResult($callId, $exception->getMessage());
         }
+    }
+
+    /**
+     * Execute a sandboxed shell command and report the result back to the
+     * model. Timeouts and non-zero exit codes are reported as text so the
+     * model can react to them.
+     *
+     * @param  array<string, mixed>  $arguments
+     * @return array{role: string, tool_call_id: string, content: string}
+     */
+    private function executeShellToolCall(AgentConfiguration $agentConfiguration, string $callId, array $arguments): array
+    {
+        if (! $this->sandboxManager->shellEnabledFor($agentConfiguration)) {
+            return $this->toolResult($callId, 'Shell execution is not enabled for this agent.');
+        }
+
+        $command = (string) ($arguments['command'] ?? '');
+
+        if (trim($command) === '') {
+            return $this->toolResult($callId, 'No command was given.');
+        }
+
+        $result = $this->sandboxManager->execute($agentConfiguration, $command);
+
+        if ($result->timedOut) {
+            return $this->toolResult($callId, sprintf(
+                "The command timed out after %d seconds and was killed.\n\nExit code: %d\n\n%s",
+                (int) config('sandbox.timeout_seconds'),
+                $result->exitCode,
+                $result->output,
+            ));
+        }
+
+        return $this->toolResult($callId, sprintf(
+            "The command finished with exit code %d.\n\n%s",
+            $result->exitCode,
+            $result->output,
+        ));
     }
 
     /**
