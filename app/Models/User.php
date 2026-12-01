@@ -8,6 +8,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -58,6 +59,16 @@ class User extends Authenticatable
         return $this->belongsToMany(Department::class, 'department_user', 'user_id', 'department_id');
     }
 
+    public function apiKeys(): HasMany
+    {
+        return $this->hasMany(ApiKey::class);
+    }
+
+    public function agentConfigurations(): HasMany
+    {
+        return $this->hasMany(AgentConfiguration::class);
+    }
+
     public function isAdmin(): bool
     {
         return $this->role === UserRole::ADMIN;
@@ -66,5 +77,14 @@ class User extends Authenticatable
     public function isDepartmentHead(): bool
     {
         return $this->role === UserRole::DEPARTMENT_HEAD;
+    }
+
+    /**
+     * The onboarding flow counts as completed once the user owns
+     * at least one API key and one agent configuration.
+     */
+    public function hasCompletedOnboarding(): bool
+    {
+        return $this->apiKeys()->exists() && $this->agentConfigurations()->exists();
     }
 }
