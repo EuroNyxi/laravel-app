@@ -45,6 +45,11 @@ class AgentConfiguration extends Model
         return $this->hasMany(ChatMessage::class);
     }
 
+    public function enabledSkills(): HasMany
+    {
+        return $this->hasMany(AgentConfigurationSkill::class);
+    }
+
     public function isGlobal(): bool
     {
         return $this->user_id === null && $this->department_id === null;
@@ -53,5 +58,20 @@ class AgentConfiguration extends Model
     public function isOwnedBy(User $user): bool
     {
         return $this->user_id === $user->id || $this->department?->users->contains($user->id);
+    }
+
+    public function enableSkill(string $skillId): void
+    {
+        $this->enabledSkills()->firstOrCreate(['skill_id' => $skillId]);
+    }
+
+    public function disableSkill(string $skillId): void
+    {
+        $this->enabledSkills()->where('skill_id', $skillId)->delete();
+    }
+
+    public function hasSkillEnabled(string $skillId): bool
+    {
+        return $this->enabledSkills()->where('skill_id', $skillId)->exists();
     }
 }
