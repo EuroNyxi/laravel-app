@@ -54,9 +54,15 @@ class SandboxManager
      */
     public function workspacePath(AgentConfiguration $agentConfiguration): string
     {
-        $base = config('sandbox.workspace_base_path') ?? storage_path('app/sandboxes');
+        $base = (string) config('sandbox.workspace_base_path');
 
-        return rtrim((string) $base, '/').'/agent-'.$agentConfiguration->id;
+        // An empty SANDBOX_WORKSPACE_BASE_PATH (the .env.example default)
+        // means "use the app storage path".
+        if ($base === '') {
+            $base = storage_path('app/sandboxes');
+        }
+
+        return rtrim($base, '/').'/agent-'.$agentConfiguration->id;
     }
 
     /**
