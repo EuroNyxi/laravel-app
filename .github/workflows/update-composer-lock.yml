@@ -25,6 +25,16 @@ jobs:
       - name: Update dependencies
         run: composer update --no-interaction --no-progress
 
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build frontend assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+
       - name: Prepare environment
         run: |
           cp .env.example .env
