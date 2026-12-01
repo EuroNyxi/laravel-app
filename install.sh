@@ -165,7 +165,8 @@ if [[ ! -d "/etc/letsencrypt/live/${DOMAIN}" ]]; then
       --register-unsafely-without-email
   fi
 else
-  log "TLS certificate already present - nothing to do (renewal is automatic)"
+  log "TLS certificate already present - reinstalling it into the nginx vhost"
+  certbot --nginx -d "$DOMAIN" --non-interactive --keep-until-expiring
 fi
 
 systemctl enable --now nginx "php${PHP}-fpm" > /dev/null 2>&1 || true
