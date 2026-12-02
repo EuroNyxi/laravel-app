@@ -24,7 +24,7 @@ EuroNyxi embodies these principles by:
 ## 3. Use Cases for EuroNyxi
 ### For Individuals
 - **Personal AI Assistant**: Manage tasks, schedules, and notes without sharing data with third parties.
-- **Privacy-First Search**: Web, document, and knowledge-base searches using **European search engines** (e.g., Qwant, SearXNG).
+- **Privacy-First Search**: Web, document, and knowledge-base searches using **European search engines** (e.g., Mojeek, SearXNG).
 - **Unified Messaging**: Aggregate messages from **Matrix, Mattermost, Rocket.Chat, Nextcloud Talk, and DeltaChat** in one interface.
 - **Nextcloud Integration**: Seamlessly connect with Nextcloud for file management, contacts, and collaborative tools.
 
@@ -62,7 +62,7 @@ The `api_keys` table stores API keys with the following features:
   - A key can be assigned to a **user** (user-specific key).
   - A key can be assigned to a **department** (department-wide key).
   - A key can be **global** (no user or department assigned).
-- **Encrypted Storage:** The `key` field is encrypted using Laravel’s `encrypted` casting.
+- **Encrypted Storage:** The `key` field is encrypted using Laravel's `encrypted` casting.
 - **Active/Inactive Status:** Keys can be enabled or disabled via `is_active`.
 - **Admin-Only Management:** Only users with the `admin` role can manage API keys (via policies).
 
@@ -82,31 +82,32 @@ The `agent_configurations` table stores configurations for agents (e.g., allowed
 ## Getting Started
 For setup instructions, see [SETUP.md](SETUP.md). To deploy on a fresh Debian server (e.g. Hetzner Cloud), read [docs/deployment.md](docs/deployment.md) - the install script does the rest.
 
-### Key Features
-✅ **Self-Hosted**: Deploy on any PHP-compatible server (Docker, Forge, or shared hosting).
-✅ **Multi-Platform Messaging**: Connect to **Matrix, Mattermost, Nextcloud Talk, and more**.
-✅ **European Search**: Query **Mojeek, or SearXNG** instead of Google/Brave.
-✅ **Nextcloud Ready**: OAuth2 integration for files, talks, and contacts.
-✅ **Real-Time Updates**: Laravel Echo + WebSockets for instant notifications.
+### Key Features (available today)
+- **Self-Hosted**: one-command install (`install.sh`) on a plain Debian server: nginx, PHP-FPM, Let's Encrypt, Docker sandbox, firewall.
+- **Chat**: streamed responses, parallel sessions, per-chat history.
+- **Skills**: marketplace, sideloading, per-agent enablement, encrypted skill secrets.
+- **Sandboxed Shell**: agent shell tools run in isolated Docker containers (no network, read-only rootfs).
+- **MCP Client**: connect external MCP servers and use their tools in the chat loop.
+- **Admin Area**: departments, agent configurations, API-key management.
 
 ### Roadmap
-- [ ] Core Laravel backend (messaging, search, auth).
-- [ ] Connectors for Matrix/Mattermost/Nextcloud.
-- [ ] Frontend with **Livewire** or **Inertia.js**.
-- [ ] Nextcloud app integration.
+- [ ] Messaging connectors for Matrix, Mattermost, Nextcloud Talk and more (unified inbox).
+- [ ] Web search as a skill (Mojeek; see the [skills repository](https://github.com/EuroNyxi/skills)).
+- [ ] Nextcloud integration (OAuth2 login, file access).
+- [ ] Search across chats and knowledge.
 - [ ] Plugins for **calendar, tasks, and knowledge graphs**.
 
 ---
 
 ## Contributing
 EuroNyxi is **community-driven**. Contributions are welcome!
+- Read [CONTRIBUTING.md](CONTRIBUTING.md) for the workflow, coding standards, and how to add a new connector.
 - Report issues or suggest features via [GitHub Issues](https://github.com/EuroNyxi/laravel-app/issues).
-- Submit pull requests for bug fixes or new connectors.
-- Join the discussion in our [Matrix room](#) (link coming soon).
+- Submit pull requests for bug fixes and new connectors.
 
 ---
 
 ## License
-**AGPL-3.0** – Ensures modifications remain open and accessible to the community.
+**AGPL-3.0** - see [LICENSE](LICENSE). Ensures modifications remain open and accessible to the community.
 
-*"Digital sovereignty is not a feature; it’s a foundation."*
+*"Digital sovereignty is not a feature; it's a foundation."*
