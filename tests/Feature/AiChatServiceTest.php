@@ -66,16 +66,19 @@ class AiChatServiceTest extends TestCase
         ], $messages);
     }
 
-    public function test_chat_messages_are_persisted_per_agent(): void
+    public function test_chat_messages_are_persisted_per_chat(): void
     {
-        $message = $this->agent->chatMessages()->create([
+        $chat = $this->agent->chats()->create(['title' => 'Test chat']);
+
+        $message = $chat->messages()->create([
             'role' => ChatRole::User,
             'content' => 'Hello',
         ]);
 
         $this->assertSame(ChatRole::User, $message->role);
         $this->assertSame('user', $message->getRawOriginal('role'));
-        $this->assertTrue($message->agentConfiguration->is($this->agent));
+        $this->assertSame(1, $message->seq);
+        $this->assertTrue($message->chat->agentConfiguration->is($this->agent));
     }
 
     public function test_stream_completion_yields_deltas(): void
