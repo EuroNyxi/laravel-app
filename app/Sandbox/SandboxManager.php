@@ -73,7 +73,7 @@ class SandboxManager
      */
     public function buildCommand(string $containerName, string $workspace, string $command): array
     {
-        return [
+        $docker = [
             'docker',
             'run',
             '--rm',
@@ -98,13 +98,41 @@ class SandboxManager
             $this->workspaceUser($workspace),
             '--volume',
             $workspace.':/workspace',
-            '--workdir',
-            '/workspace',
-            (string) config('sandbox.image'),
-            'sh',
-            '-c',
-            $command,
         ];
+
+        if ($zoneinfoVolume = $this->zoneinfoVolume()) {
+            $docker[] = '--volume';
+            $docker[] = $zoneinfoVolume;
+        }
+
+        $docker[] = '--workdir';
+        $docker[] = '/workspace';
+        $docker[] = (string) config('sandbox.image');
+        $docker[] = 'sh';
+        $docker[] = '-c';
+        $docker[] = $command;
+
+        return $docker;
+    }
+
+    /**
+     * The read-only mount of the host timezone database, so TZ-aware
+     * commands work inside the sandbox: the default alpine image ships
+     * without tzdata and the sandbox has no network to install it.
+     */
+    private function zoneinfoVolume(): ?string
+    {
+        if (config('sandbox.mount_zoneinfo') !== true) {
+            return null;
+        }
+
+        $path = (string) config('sandbox.zoneinfo_path');
+
+        if ($path === '' || ! is_dir($path)) {
+            return null;
+        }
+
+        return $path.':/usr/share/zoneinfo:ro';
     }
 
     /**
