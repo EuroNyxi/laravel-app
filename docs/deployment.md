@@ -65,15 +65,18 @@ without touching your `.env`, the database or installed skills.
 1. Detects the Debian release and picks PHP accordingly (Debian 13 ships
    PHP 8.4; on Debian 12 it adds the sury.org repository for PHP 8.3 and
    nodesource for Node 20).
-2. Installs nginx, PHP-FPM with the required extensions, Node.js, sqlite,
-   certbot and ufw.
+2. Installs nginx, PHP-FPM with the required extensions, Node.js, Docker,
+   sqlite, certbot and ufw.
 3. Clones (or updates) the application into `}/var/www/euronyxi`.
 4. Creates a production `.env` (only if none exists), generates the app
-   key, runs the migrations and builds the frontend assets.
+   key, sets up the Docker sandbox (adds www-data to the docker group,
+   pre-pulls the sandbox image and sets `SANDBOX_ENABLED=true`), runs the
+   migrations and builds the frontend assets.
 5. Writes the nginx vhost - including `fastcgi_buffering off`, which
    the Livewire chat streaming needs - and enables the site.
 6. Opens ports 22, 80 and 443 in ufw and enables the firewall.
-7. Requests the TLS certificate and reloads PHP-FPM.
+7. Requests the TLS certificate and restarts PHP-FPM (a restart, not a
+   reload, so the docker group membership of www-data is picked up).
 
 ## 5. First login
 
@@ -140,6 +143,11 @@ complains, run `php artisan config:clear` once and re-run.
   if you use key-based login only - the installer leaves this decision to
   you.
 - `fail2ban` is a sensible addition for SSH and nginx.
+- The sandboxed shell requires the web server user (www-data) to be in the
+  `docker` group. Group membership is roughly root-equivalent for the
+  www-data process; this is an accepted trade-off of the sandbox design
+  (the sandbox itself never gets the docker socket - see
+  `docs/sandbox.md` for the threat model).
 
 ## 9. Alternatives
 
