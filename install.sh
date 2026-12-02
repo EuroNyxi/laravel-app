@@ -39,6 +39,14 @@ case "${VERSION_CODENAME:-}" in
   bookworm) PHP="8.3" ;;
   *) die "unsupported Debian release \"${PRETTY_NAME:-unknown}\" - use Debian 12 or 13" ;;
 esac
+
+# Debian 13 (trixie) splits the docker CLI into a separate docker-cli
+# package; docker.io only ships the daemon there.
+if [[ "${VERSION_CODENAME:-}" == "trixie" ]]; then
+  DOCKER_PACKAGES="docker.io docker-cli"
+else
+  DOCKER_PACKAGES="docker.io"
+fi
 log "Detected Debian \"${PRETTY_NAME:-}\" -> PHP ${PHP}"
 
 # --- third-party packages only where Debian is too old ---------------------
@@ -55,7 +63,7 @@ fi
 log "Installing system packages (nginx, PHP, Node, Docker, certbot, ufw)"
 apt-get update
 apt-get install -y nginx git curl unzip sqlite3 composer nodejs npm ufw \
-  docker.io certbot python3-certbot-nginx \
+  ${DOCKER_PACKAGES} certbot python3-certbot-nginx \
   "php${PHP}-fpm" "php${PHP}-cli" "php${PHP}-mbstring" "php${PHP}-xml" \
   "php${PHP}-curl" "php${PHP}-sqlite3" "php${PHP}-zip" "php${PHP}-intl" "php${PHP}-bcmath"
 
