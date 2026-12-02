@@ -20,6 +20,12 @@ Route::get('/skills', function () {
     return view('skills');
 })->middleware(['auth', 'verified', 'onboarding'])->name('skills');
 
+Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::get('/departments', function () {
+        return view('admin.departments');
+    })->name('departments');
+});
+
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/onboarding', [OnboardingController::class, 'index'])->name('onboarding.index');
     Route::post('/onboarding', [OnboardingController::class, 'store'])->name('onboarding.store');
