@@ -5,9 +5,12 @@ namespace App\Livewire\Chat;
 use App\Enums\ChatRole;
 use App\Exceptions\AiProviderException;
 use App\Models\AgentConfiguration;
+use App\Models\Chat;
+use App\Models\ChatMessage;
 use App\Services\AiChatService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -15,6 +18,13 @@ class ChatWindow extends Component
 {
     #[Locked]
     public ?AgentConfiguration $agent = null;
+
+    /**
+     * Active chat id. Null means "new chat" (the chat is created with the
+     * first message, so empty chats never pile up).
+     */
+    #[Locked]
+    public ?string $activeChatId = null;
 
     public string $message = '';
 
@@ -30,6 +40,8 @@ class ChatWindow extends Component
             return redirect()->route('onboarding.index');
         }
 
+        $this->activeChatId = $this->agent->chats()->latest('updated_at')->value('id');
+
         return null;
     }
 
@@ -43,6 +55,39 @@ class ChatWindow extends Component
         ];
     }
 
+    public function newChat(): void
+    {
+        $this->activeChatId = null;
+        $this->error = null;
+        $this->reset('message');
+    }
+
+    public function selectChat(string $chatId): void
+    {
+        if ($this->agent->chats()->whereKey($chatId)->doesntExist()) {
+            return;
+        }
+
+        $this->activeChatId = $chatId;
+        $this->error = null;
+        $this->reset('message');
+    }
+
+    public function deleteChat(string $chatId): void
+    {
+        $chat = $this->agent->chats()->find($chatId);
+
+        if ($chat === null) {
+            return;
+        }
+
+        $chat->delete();
+
+        if ($this->activeChatId === $chatId) {
+            $this->activeChatId = $this->agent->chats()->latest('updated_at')->value('id');
+        }
+    }
+
     public function sendMessage(): void
     {
         $this->validate();
@@ -52,18 +97,20 @@ class ChatWindow extends Component
         $content = $this->message;
         $this->reset('message');
 
-        $this->agent->chatMessages()->create([
+        $chat = $this->resolveChat($content);
+        $this->activeChatId = $chat->id;
+
+        $chat->messages()->create([
             'role' => ChatRole::User,
             'content' => $content,
         ]);
 
         $service = app(AiChatService::class);
 
-        $history = $this->agent
-            ->chatMessages()
-            ->orderBy('created_at')
+        $history = $chat->messages()
+            ->orderBy('seq')
             ->get()
-            ->map(fn ($chatMessage) => [
+            ->map(fn (ChatMessage $chatMessage) => [
                 'role' => $chatMessage->role->value,
                 'content' => $chatMessage->content,
             ])
@@ -85,10 +132,12 @@ class ChatWindow extends Component
                 $this->stream(to: 'chat-stream', content: $delta, replace: false);
             }
 
-            $this->agent->chatMessages()->create([
+            $chat->messages()->create([
                 'role' => ChatRole::Assistant,
                 'content' => $fullResponse,
             ]);
+
+            $chat->touch();
         } catch (AiProviderException $exception) {
             $this->error = $exception->getMessage();
         } finally {
@@ -96,10 +145,35 @@ class ChatWindow extends Component
         }
     }
 
+    private function resolveChat(string $firstMessage): Chat
+    {
+        if ($this->activeChatId !== null) {
+            $chat = $this->agent->chats()->find($this->activeChatId);
+
+            if ($chat !== null) {
+                return $chat;
+            }
+        }
+
+        return $this->agent->chats()->create([
+            'title' => Str::limit($firstMessage, 48),
+        ]);
+    }
+
     public function render()
     {
+        $chats = $this->agent === null
+            ? collect()
+            : $this->agent->chats()->latest('updated_at')->get();
+
+        $activeChat = $this->activeChatId === null
+            ? null
+            : $chats->firstWhere('id', $this->activeChatId);
+
         return view('livewire.chat.chat-window', [
-            'messages' => $this->agent?->chatMessages()->orderBy('created_at')->get() ?? collect(),
+            'chats' => $chats,
+            'activeChat' => $activeChat,
+            'messages' => $activeChat === null ? collect() : $activeChat->messages()->get(),
         ]);
     }
 }
