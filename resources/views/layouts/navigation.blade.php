@@ -32,6 +32,10 @@
                         <x-nav-link :href="route('admin.agents')" :active="request()->routeIs('admin.agents')">
                             {{ __('Agents') }}
                         </x-nav-link>
+
+                        <x-nav-link :href="route('admin.api-keys')" :active="request()->routeIs('admin.api-keys')">
+                            {{ __('API keys') }}
+                        </x-nav-link>
                     @endif
                 </div>
             </div>
@@ -104,6 +108,10 @@
 
                 <x-responsive-nav-link :href="route('admin.agents')" :active="request()->routeIs('admin.agents')">
                     {{ __('Agents') }}
+                </x-responsive-nav-link>
+
+                <x-responsive-nav-link :href="route('admin.api-keys')" :active="request()->routeIs('admin.api-keys')">
+                    {{ __('API keys') }}
                 </x-responsive-nav-link>
             @endif
         </div>
