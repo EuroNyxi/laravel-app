@@ -25,8 +25,12 @@
                     </x-nav-link>
 
                     @if (Auth::user()->isAdmin())
-                        <x-nav-link :href="route('admin.departments')" :active="request()->routeIs('admin.*')">
+                        <x-nav-link :href="route('admin.departments')" :active="request()->routeIs('admin.departments')">
                             {{ __('Departments') }}
+                        </x-nav-link>
+
+                        <x-nav-link :href="route('admin.agents')" :active="request()->routeIs('admin.agents')">
+                            {{ __('Agents') }}
                         </x-nav-link>
                     @endif
                 </div>
@@ -94,8 +98,12 @@
             </x-responsive-nav-link>
 
             @if (Auth::user()->isAdmin())
-                <x-responsive-nav-link :href="route('admin.departments')" :active="request()->routeIs('admin.*')">
+                <x-responsive-nav-link :href="route('admin.departments')" :active="request()->routeIs('admin.departments')">
                     {{ __('Departments') }}
+                </x-responsive-nav-link>
+
+                <x-responsive-nav-link :href="route('admin.agents')" :active="request()->routeIs('admin.agents')">
+                    {{ __('Agents') }}
                 </x-responsive-nav-link>
             @endif
         </div>
