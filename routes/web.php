@@ -24,6 +24,10 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/departments', function () {
         return view('admin.departments');
     })->name('departments');
+
+    Route::get('/agents', function () {
+        return view('admin.agents');
+    })->name('agents');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {
