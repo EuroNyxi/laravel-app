@@ -23,6 +23,12 @@
                     <x-nav-link :href="route('skills')" :active="request()->routeIs('skills')">
                         {{ __('Skills') }}
                     </x-nav-link>
+
+                    @if (Auth::user()->isAdmin())
+                        <x-nav-link :href="route('admin.departments')" :active="request()->routeIs('admin.*')">
+                            {{ __('Departments') }}
+                        </x-nav-link>
+                    @endif
                 </div>
             </div>
 
@@ -86,6 +92,12 @@
             <x-responsive-nav-link :href="route('skills')" :active="request()->routeIs('skills')">
                 {{ __('Skills') }}
             </x-responsive-nav-link>
+
+            @if (Auth::user()->isAdmin())
+                <x-responsive-nav-link :href="route('admin.departments')" :active="request()->routeIs('admin.*')">
+                    {{ __('Departments') }}
+                </x-responsive-nav-link>
+            @endif
         </div>
 
         <!-- Responsive Settings Options -->
