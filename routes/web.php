@@ -28,6 +28,10 @@ Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.'
     Route::get('/agents', function () {
         return view('admin.agents');
     })->name('agents');
+
+    Route::get('/api-keys', function () {
+        return view('admin.api-keys');
+    })->name('api-keys');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

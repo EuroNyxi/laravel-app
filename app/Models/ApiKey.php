@@ -18,6 +18,10 @@ class ApiKey extends Model
         'is_active',
     ];
 
+    protected $hidden = [
+        'key',
+    ];
+
     protected $casts = [
         'key' => 'encrypted',
         'is_active' => 'boolean',
