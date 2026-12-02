@@ -26,6 +26,12 @@ return [
     // 'none' means the sandbox has no network access at all.
     'network' => env('SANDBOX_NETWORK', 'none'),
 
+    // Mount the host timezone database read-only into the sandbox so
+    // TZ-aware commands work (the default alpine image ships without
+    // tzdata and the sandbox has no network to install it).
+    'mount_zoneinfo' => env('SANDBOX_MOUNT_ZONEINFO', true),
+    'zoneinfo_path' => env('SANDBOX_ZONEINFO_PATH', '/usr/share/zoneinfo'),
+
     // Resource limits.
     'memory_limit' => env('SANDBOX_MEMORY_LIMIT', '256m'),
     'cpu_limit' => env('SANDBOX_CPU_LIMIT', '0.5'),
@@ -41,5 +47,4 @@ return [
     // inside a container, set this to the path visible to the Docker
     // daemon on the host.
     'workspace_base_path' => env('SANDBOX_WORKSPACE_BASE_PATH'),
-
 ];

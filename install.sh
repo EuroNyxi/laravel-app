@@ -52,10 +52,10 @@ if [[ "$PHP" == "8.3" ]]; then
   curl -fsSL https://deb.nodesource.com/setup_20.x | bash -
 fi
 
-log "Installing system packages (nginx, PHP, Node, certbot, ufw)"
+log "Installing system packages (nginx, PHP, Node, Docker, certbot, ufw)"
 apt-get update
 apt-get install -y nginx git curl unzip sqlite3 composer nodejs npm ufw \
-  certbot python3-certbot-nginx \
+  docker.io certbot python3-certbot-nginx \
   "php${PHP}-fpm" "php${PHP}-cli" "php${PHP}-mbstring" "php${PHP}-xml" \
   "php${PHP}-curl" "php${PHP}-sqlite3" "php${PHP}-zip" "php${PHP}-intl" "php${PHP}-bcmath"
 
@@ -91,6 +91,28 @@ if ! grep -q "^APP_KEY=base64:" .env; then
   log "Generating the application key"
   php artisan key:generate --force -n
 fi
+
+# --- docker sandbox ----------------------------------------------------------
+# All agent shell commands run inside ephemeral Docker containers, so Docker
+# is a hard requirement. The web server user needs docker group membership
+# (equivalent to root for the www-data process, see docs/sandbox.md).
+log "Setting up Docker for the sandboxed shell"
+systemctl enable --now docker > /dev/null 2>&1 || die "the docker daemon is not running"
+if ! id -nG www-data | grep -qw docker; then
+  usermod -aG docker www-data
+  log "Added www-data to the docker group"
+fi
+SANDBOX_IMAGE="$(grep -E '^SANDBOX_IMAGE=' .env | cut -d= -f2-)"
+[[ -z "${SANDBOX_IMAGE}" ]] && SANDBOX_IMAGE="alpine:3.21"
+log "Pre-pulling the sandbox image (${SANDBOX_IMAGE})"
+docker pull "${SANDBOX_IMAGE}" > /dev/null \
+  || log "WARNING: could not pre-pull ${SANDBOX_IMAGE}, the first shell call will be slower"
+if grep -q '^SANDBOX_ENABLED=' .env; then
+  sed -i 's/^SANDBOX_ENABLED=.*/SANDBOX_ENABLED=true/' .env
+else
+  echo 'SANDBOX_ENABLED=true' >> .env
+fi
+log "Sandboxed shell enabled (SANDBOX_ENABLED=true)"
 
 [[ -f database/database.sqlite ]] || touch database/database.sqlite
 
@@ -170,7 +192,7 @@ else
 fi
 
 systemctl enable --now nginx "php${PHP}-fpm" > /dev/null 2>&1 || true
-systemctl reload "php${PHP}-fpm"
+systemctl restart "php${PHP}-fpm"
 
 log "Health check"
 curl -sf -o /dev/null "https://${DOMAIN}/" || log "WARNING: https://${DOMAIN}/ did not answer yet - check DNS and nginx"
