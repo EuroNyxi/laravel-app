@@ -31,6 +31,7 @@ boundaries, the threat model, and the known residual risks.
 | Capabilities | `--cap-drop ALL`, `--security-opt no-new-privileges` |
 | Root filesystem | `--read-only` with a small `/tmp` tmpfs (`noexec,nosuid`) |
 | Filesystem | Only the agent's own workspace is mounted, read-write, at `/workspace` |
+| Timezones | The host timezone database is mounted read-only at `/usr/share/zoneinfo` (`SANDBOX_MOUNT_ZONEINFO`) so `TZ=…` works without tzdata in the image |
 | Docker socket | Never mounted into the sandbox |
 | Output size | Truncated before being fed back into the chat |
 

@@ -76,6 +76,24 @@ class SandboxTest extends TestCase
         return $command[$index + 1];
     }
 
+    /**
+     * @param  array<int, string>  $command
+     */
+    private function flagCount(array $command, string $flag): int
+    {
+        return count(array_keys($command, $flag, true));
+    }
+
+    private function flagValueAt(array $command, string $flag, int $occurrence): string
+    {
+        $indices = array_keys($command, $flag, true);
+
+        $this->assertCount($occurrence + 1, $indices, 'Flag '.$flag.' does not occur '.($occurrence + 1).' times.');
+        $this->assertArrayHasKey($occurrence, $indices);
+
+        return $command[$indices[$occurrence] + 1];
+    }
+
     public function test_shell_tool_is_exposed_when_agent_and_global_switch_enable_it(): void
     {
         config(['sandbox.enabled' => true]);
@@ -219,6 +237,65 @@ class SandboxTest extends TestCase
 
         $this->assertNotNull($this->runner->killed);
         $this->assertSame($this->flagValue($this->runner->commands[0], '--name'), $this->runner->killed);
+    }
+
+    public function test_docker_command_mounts_the_host_timezone_database_when_available(): void
+    {
+        $zoneinfo = sys_get_temp_dir().'/sandbox-zoneinfo-'.Str::random(8);
+        mkdir($zoneinfo, 0777, true);
+
+        config([
+            'sandbox.mount_zoneinfo' => true,
+            'sandbox.zoneinfo_path' => $zoneinfo,
+        ]);
+
+        $manager = $this->app->make(SandboxManager::class);
+
+        $workspaceDir = sys_get_temp_dir().'/sandbox-zone-test-'.Str::random(8);
+        mkdir($workspaceDir, 0770, true);
+
+        $command = $manager->buildCommand('euronyxi-sandbox-test', $workspaceDir, 'date');
+
+        $this->assertSame($zoneinfo.':/usr/share/zoneinfo:ro', $this->flagValueAt($command, '--volume', 1));
+        $this->assertSame(2, $this->flagCount($command, '--volume'));
+
+        rmdir($zoneinfo);
+        rmdir($workspaceDir);
+    }
+
+    public function test_docker_command_omits_the_timezone_mount_when_disabled(): void
+    {
+        config(['sandbox.mount_zoneinfo' => false]);
+
+        $manager = $this->app->make(SandboxManager::class);
+
+        $workspaceDir = sys_get_temp_dir().'/sandbox-zone-off-'.Str::random(8);
+        mkdir($workspaceDir, 0770, true);
+
+        $command = $manager->buildCommand('euronyxi-sandbox-test', $workspaceDir, 'date');
+
+        $this->assertSame(1, $this->flagCount($command, '--volume'));
+
+        rmdir($workspaceDir);
+    }
+
+    public function test_docker_command_omits_the_timezone_mount_when_the_host_has_none(): void
+    {
+        config([
+            'sandbox.mount_zoneinfo' => true,
+            'sandbox.zoneinfo_path' => '/nonexistent-zoneinfo',
+        ]);
+
+        $manager = $this->app->make(SandboxManager::class);
+
+        $workspaceDir = sys_get_temp_dir().'/sandbox-zone-none-'.Str::random(8);
+        mkdir($workspaceDir, 0770, true);
+
+        $command = $manager->buildCommand('euronyxi-sandbox-test', $workspaceDir, 'date');
+
+        $this->assertSame(1, $this->flagCount($command, '--volume'));
+
+        rmdir($workspaceDir);
     }
 
     public function test_chat_loop_runs_shell_commands_and_feeds_the_result_back(): void

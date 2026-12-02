@@ -105,7 +105,7 @@ list):
 - `DB_*`: sqlite by default; MySQL/Postgres work out of the box.
 - `CACHE_STORE` / `SESSION_DRIVER` / `QUEUE_CONNECTION`:
   `database` by default, one less moving part for small installations.
-- `SANDBOX_*`: sandboxed shell execution for agents (disabled by default,
+- `SANDBOX_*`: sandboxed shell execution for agents (disabled by default in dev; install.sh sets SANDBOX_ENABLED=true in production and mounts the host timezone database read-only via SANDBOX_MOUNT_ZONEINFO,
   requires Docker; see `docs/sandbox.md`).
 - `SKILLS_*`: skill marketplace and import limits (see
   `docs/skills.md`).
