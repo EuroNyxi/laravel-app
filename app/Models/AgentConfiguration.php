@@ -36,13 +36,13 @@ class AgentConfiguration extends Model
     public function aiModels()
     {
         return $this->belongsToMany(AIModel::class, 'agentconfiguration_ai_model', 'agentconfiguration_id', 'ai_model_id')
-                    ->withPivot('is_default', 'custom_config')
-                    ->withTimestamps();
+            ->withPivot('is_default', 'custom_config')
+            ->withTimestamps();
     }
 
-    public function chatMessages(): HasMany
+    public function chats(): HasMany
     {
-        return $this->hasMany(ChatMessage::class);
+        return $this->hasMany(Chat::class);
     }
 
     public function enabledSkills(): HasMany
