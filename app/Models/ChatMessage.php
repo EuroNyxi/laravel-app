@@ -13,17 +13,32 @@ class ChatMessage extends Model
     use HasFactory, HasUuids;
 
     protected $fillable = [
-        'agent_configuration_id',
+        'chat_id',
         'role',
         'content',
+        'seq',
     ];
 
     protected $casts = [
         'role' => ChatRole::class,
     ];
 
-    public function agentConfiguration(): BelongsTo
+    /**
+     * Message order must be deterministic even when the user and the assistant
+     * message are persisted within the same second (created_at has second
+     * precision), so a per-chat sequence number is assigned automatically.
+     */
+    protected static function booted(): void
     {
-        return $this->belongsTo(AgentConfiguration::class);
+        static::creating(function (ChatMessage $message): void {
+            if ($message->seq === null) {
+                $message->seq = (int) self::where('chat_id', $message->chat_id)->max('seq') + 1;
+            }
+        });
+    }
+
+    public function chat(): BelongsTo
+    {
+        return $this->belongsTo(Chat::class);
     }
 }
