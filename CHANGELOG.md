@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [0.1.2] - 2026-12-31
+
+### Security
+
+- Updated npm dev dependencies, fixing 13 vulnerabilities (3 critical) flagged by npm audit: vite 7.0.7 -> 7.3.8 (RCE when the dev server is network-exposed, path traversal, arbitrary file read), shell-quote via concurrently (command injection), postcss (XSS via unescaped style tags), plus browserslist, esbuild, postcss-selector-parser, baseline-browser-mapping, axios and related transitive dev dependencies. npm audit now reports 0 vulnerabilities. (GH-72)
+
 ## [0.1.1] - 2026-12-31
 
 ### Security
